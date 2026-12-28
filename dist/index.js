@@ -32,7 +32,7 @@ const SHIELD_COLORS = new Map([
     ['artifact_name', orange],
     ['artifact_name_jar', orange],
 ]);
-const REGEX_BADGE_GENERIC = /!\[c_(.*?)]\s*\(.*\/badge\/(.*?)(\?.*?)?\)/mg;
+const REGEX_BADGE_GENERIC = /!\[c_([^\]\r\n]+)]\s*\([^\s)]*?\/badge\/([^?)\r\n]+)(?:\?[^)\r\n]*)?\)/g;
 function setColor(key, val, color) {
     if (key.startsWith('is_')) {
         if (val === 'true') {
@@ -65,7 +65,7 @@ function setColor(key, val, color) {
     return color;
 }
 function updateBadges(result, workDir, deep) {
-    (0, common_processing_1.listFiles)(workDir, deep, '.*\\.(md|markdown|mdown|mkd|mdwn|mdtext|mdtxt)', [], 0).forEach(file => {
+    (0, common_processing_1.listFiles)(workDir, deep, '.*\\.(md|markdown|mdown|mkd|mdwn|mdtext|mdtxt)$', [], 0).forEach(file => {
         const fileContentOrg = (0, fs_1.readFileSync)(file, 'utf-8');
         let content = (0, common_processing_1.str)(fileContentOrg);
         content = content.replace(REGEX_BADGE_GENERIC, (match, key, link) => {
@@ -96,11 +96,11 @@ function updateLink(file, key, value, match, link) {
         // Replace the link with the new value
         if (match.toLowerCase().includes('shields.io')) {
             console.debug(`Updated [shields.io] key [${key}] file [${file}]`);
-            return match.replace(link, `${key}-${value}-${color}`);
+            return match.replace(`/badge/${link}`, `/badge/${key}-${value}-${color}`);
         }
         else if (match.toLowerCase().includes('badgen.net')) {
             console.debug(`Updated [badgen.net] key [${key}] file [${file}]`);
-            return match.replace(link, `${key}/${value}/${color}`);
+            return match.replace(`/badge/${link}`, `/badge/${key}/${value}/${color}`);
         }
     }
     return match;
@@ -215,9 +215,9 @@ function listFiles(dir, deep, filter, resultList, deep_current) {
     const files = fs_1.default.readdirSync(dir.toString(), { withFileTypes: true });
     for (const file of files) {
         if (file.isDirectory()) {
-            listFiles(path_1.default.join(dir.toString(), file.name), deep, filter, resultList, deep_current++);
+            listFiles(path_1.default.join(dir.toString(), file.name), deep, filter, resultList, deep_current + 1);
         }
-        else if (!filter || new RegExp(filter).test(file.name)) {
+        else if (file.isFile() && (!filter || new RegExp(filter).test(file.name))) {
             resultList.push(path_1.default.join(dir.toString(), file.name));
         }
     }
@@ -315,12 +315,15 @@ function resolveProperty(propertyMap, value) {
 /***/ }),
 
 /***/ 4822:
-/***/ ((module, exports, __nccwpck_require__) => {
+/***/ (function(module, exports, __nccwpck_require__) {
 
 "use strict";
 
-var _a;
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
 Object.defineProperty(exports, "__esModule", ({ value: true }));
+const path_1 = __importDefault(__nccwpck_require__(1017));
 const common_processing_1 = __nccwpck_require__(3040);
 const process_maven_1 = __nccwpck_require__(3311);
 const process_gradle_1 = __nccwpck_require__(9678);
@@ -332,22 +335,23 @@ const fs = __nccwpck_require__(7147);
 const JAVA_LTS_VERSION = '17';
 if (require.main === require.cache[eval('__filename')]) {
     try {
-        let workDir = core.getInput('work-dir');
+        const workspace = process.env.GITHUB_WORKSPACE;
+        const baseDir = workspace && fs.existsSync(workspace) ? workspace : process.cwd();
+        const workDir = path_1.default.resolve(baseDir, core.getInput('work-dir'));
         let jvFallback = core.getInput('jv-fallback') || JAVA_LTS_VERSION;
         let pvFallback = core.getInput('pv-fallback') || null;
         let peFallback = core.getInput('pe-fallback') || 'utf-8';
         let customGradleCmd = core.getInput('custom-gradle-cmd') || '';
         let customGradleMaven = core.getInput('custom-maven-cmd') || '';
         let nullToEmpty = core.getInput('null-to-empty') || null;
-        let deep = parseInt(core.getInput('deep')) || 1;
-        let workspace = ((_a = process.env['GITHUB_WORKSPACE']) === null || _a === void 0 ? void 0 : _a.toString()) || null;
-        if (!workDir || workDir === ".") {
-            workDir = getWorkingDirectory(workspace);
+        const deep = Number(core.getInput('deep') || '-1');
+        if (!Number.isSafeInteger(deep) || deep < -1) {
+            throw new Error('deep must be -1 or a non-negative integer');
         }
         let result = new Map([
             ['GITHUB_WORKSPACE', workspace || null]
         ]);
-        run(result, workDir, deep, jvFallback, pvFallback, peFallback, customGradleCmd, customGradleMaven, !(0, common_processing_1.isEmpty)(nullToEmpty) ? nullToEmpty.toLowerCase() === 'true' : true, true);
+        result = run(result, workDir, deep, jvFallback, pvFallback, peFallback, customGradleCmd, customGradleMaven, !(0, common_processing_1.isEmpty)(nullToEmpty) ? nullToEmpty.toLowerCase() === 'true' : true, true);
         console.log(JSON.stringify(Object.fromEntries(result), null, 4));
         result.forEach((value, key) => {
             core.setOutput(key, value);
@@ -364,7 +368,7 @@ if (require.main === require.cache[eval('__filename')]) {
 }
 function run(result, workDir, deep, jvFallback, pvFallback, peFallback, customGradleCmd, customMavenCmd, nullToEmpty, updateBadgesOnRun = false) {
     //PRE PROCESSING
-    deep = !deep ? 1 : deep;
+    deep = deep !== null && deep !== void 0 ? deep : 1;
     result = !result ? new Map([]) : result;
     result.set('cmd', null);
     result.set('cmd_test', null);
@@ -417,9 +421,6 @@ function run(result, workDir, deep, jvFallback, pvFallback, peFallback, customGr
     }
     return sortMap(nullToEmpty ? (0, common_processing_1.replaceNullWithEmptyMap)(result) : result);
 }
-function getWorkingDirectory(workspace) {
-    return workspace && fs.existsSync(workspace) ? workspace : process.cwd();
-}
 function sortMap(input) {
     const sortedEntries = Array.from(input.entries()).sort((a, b) => a[0].localeCompare(b[0]));
     return new Map(sortedEntries);
@@ -454,7 +455,7 @@ function runGradle(result, workDir, deep) {
 }
 exports.runGradle = runGradle;
 function listGradleFiles(workDir, deep) {
-    return (0, common_processing_1.listFiles)(workDir, deep, 'build\\.gradle.*', [], 0);
+    return (0, common_processing_1.listFiles)(workDir, deep, '^build\\.gradle(?:\\.kts)?$', [], 0);
 }
 exports.listGradleFiles = listGradleFiles;
 function readBuilderVersion(wrapperMapFile, fallback) {
@@ -544,7 +545,7 @@ function runJenvAsdf(result, workDir, deep) {
 }
 exports.runJenvAsdf = runJenvAsdf;
 function listJenvAsdfFiles(workDir, deep) {
-    return (0, common_processing_1.listFiles)(workDir, deep, '^(\\.java.version|\\.tool.versions)$', [], 0);
+    return (0, common_processing_1.listFiles)(workDir, deep, '^\\.(java-version|tool-versions)$', [], 0);
 }
 exports.listJenvAsdfFiles = listJenvAsdfFiles;
 function process(jenvAsdfFiles, result) {
@@ -595,7 +596,7 @@ function runMaven(result, workDir, deep) {
 }
 exports.runMaven = runMaven;
 function listMavenFiles(workDir, deep) {
-    return (0, common_processing_1.listFiles)(workDir, deep, 'pom.*\\.xml', [], 0);
+    return (0, common_processing_1.listFiles)(workDir, deep, '^pom.*\\.xml$', [], 0);
 }
 exports.listMavenFiles = listMavenFiles;
 function process(mavenFiles, result) {

@@ -82,8 +82,8 @@ _List of dependencies and their licenses: [licenses.csv](https://github.com/Yuna
 
 | parameter         | default      | description                                                                         |
 |-------------------|--------------|-------------------------------------------------------------------------------------|
-| work-dir          | '.'          | folder scan ('.' == current)                                                        |
-| deep              | -1           | folder scan deep (-1 == endless)                                                    |
+| work-dir          | '.'          | Project directory. Relative paths start at `GITHUB_WORKSPACE`.                      |
+| deep              | -1           | Scan depth below `work-dir`. `0` checks only that folder. `-1` checks all levels.   |
 | jv-fallback       | <Latest_LTS> | fallback for "java_version" if no java version was found                            |
 | pv-fallback       | null         | fallback for "project_version" if no project version was found                      |
 | pe-fallback       | utf-8        | fallback for "project_encoding" if no project encoding was found                    |

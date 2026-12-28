@@ -2,11 +2,11 @@ name: 'Java Info Action'
 description: 'Fast Maven/Gradle parser detects and extracts info such as Java version, project version, encoding, build cmd and props,...'
 inputs:
   deep:
-    description: 'folder scan deep (-1 == endless)'
+    description: 'Scan depth below work-dir. Use 0 for the project folder only or -1 for all subfolders.'
     required: false
     default: '-1'
   work-dir:
-    description: 'folder scan ("." == current)'
+    description: 'Project directory. Relative paths start at the GitHub workspace.'
     required: false
     default: '.'
   jv-fallback:
