@@ -26,7 +26,7 @@ const SHIELD_COLORS = new Map<string, string>([
 ]);
 
 
-const REGEX_BADGE_GENERIC = /!\[c_(.*?)]\s*\(.*\/badge\/(.*?)(\?.*?)?\)/mg;
+const REGEX_BADGE_GENERIC = /!\[c_([^\]\r\n]+)]\s*\([^\s)]*?\/badge\/([^?)\r\n]+)(?:\?[^)\r\n]*)?\)/g;
 
 function setColor(key: string, val: string, color: string): string {
     if (key.startsWith('is_')) {
@@ -55,7 +55,7 @@ function setColor(key: string, val: string, color: string): string {
 }
 
 export function updateBadges(result: Map<string, ResultType>, workDir: string | Buffer | URL | number, deep: number) {
-    listFiles(workDir, deep, '.*\\.(md|markdown|mdown|mkd|mdwn|mdtext|mdtxt)', [], 0).forEach(file => {
+    listFiles(workDir, deep, '.*\\.(md|markdown|mdown|mkd|mdwn|mdtext|mdtxt)$', [], 0).forEach(file => {
         const fileContentOrg = readFileSync(file, 'utf-8');
         let content = str(fileContentOrg);
         content = content.replace(REGEX_BADGE_GENERIC, (match, key, link) => {
@@ -86,10 +86,10 @@ function updateLink(file: PathOrFileDescriptor, key: string, value: string, matc
         // Replace the link with the new value
         if (match.toLowerCase().includes('shields.io')) {
             console.debug(`Updated [shields.io] key [${key}] file [${file}]`)
-            return match.replace(link, `${key}-${value}-${color}`);
+            return match.replace(`/badge/${link}`, `/badge/${key}-${value}-${color}`);
         } else if (match.toLowerCase().includes('badgen.net')) {
             console.debug(`Updated [badgen.net] key [${key}] file [${file}]`)
-            return match.replace(link, `${key}/${value}/${color}`);
+            return match.replace(`/badge/${link}`, `/badge/${key}/${value}/${color}`);
         }
     }
     return match

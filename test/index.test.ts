@@ -41,7 +41,7 @@ test('[GRADLE] Read highest Java Version should be 17', () => {
 });
 
 test('[GRADLE] Read highest Java Version with deep limit 1 should be 11', () => {
-    let result_src = main.run(null, path.join(__dirname, 'resources/gradle'), 1, -1, null, null, null, null, true);
+    let result_src = main.run(null, path.join(__dirname, 'resources/gradle/source'), 1, -1, null, null, null, null, true);
     expect(result_src.get('java_version')).toEqual(11)
     expect(result_src.get('is_gradle')).toEqual(true)
     expect(result_src.get('is_maven')).toEqual(false)

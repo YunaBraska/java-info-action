@@ -1,5 +1,6 @@
 //https://github.com/actions/toolkit/tree/main/packages/
 import {PathOrFileDescriptor} from "fs";
+import path from "path";
 import {int, isEmpty, replaceNullWithEmptyMap, ResultType} from './common_processing';
 import {runMaven} from './process_maven';
 import {runGradle} from './process_gradle';
@@ -13,22 +14,23 @@ const JAVA_LTS_VERSION = '17';
 
 if (require.main === module) {
     try {
-        let workDir = core.getInput('work-dir');
+        const workspace = process.env.GITHUB_WORKSPACE;
+        const baseDir = workspace && fs.existsSync(workspace) ? workspace : process.cwd();
+        const workDir = path.resolve(baseDir, core.getInput('work-dir'));
         let jvFallback = core.getInput('jv-fallback') || JAVA_LTS_VERSION;
         let pvFallback = core.getInput('pv-fallback') || null;
         let peFallback = core.getInput('pe-fallback') || 'utf-8';
         let customGradleCmd = core.getInput('custom-gradle-cmd') || '';
         let customGradleMaven = core.getInput('custom-maven-cmd') || '';
         let nullToEmpty = core.getInput('null-to-empty') || null;
-        let deep = parseInt(core.getInput('deep')) || 1;
-        let workspace = process.env['GITHUB_WORKSPACE']?.toString() || null;
-        if (!workDir || workDir === ".") {
-            workDir = getWorkingDirectory(workspace)
+        const deep = Number(core.getInput('deep') || '-1');
+        if (!Number.isSafeInteger(deep) || deep < -1) {
+            throw new Error('deep must be -1 or a non-negative integer');
         }
         let result = new Map<string, ResultType>([
             ['GITHUB_WORKSPACE', workspace || null]
         ]);
-        run(
+        result = run(
             result,
             workDir,
             deep,
@@ -68,7 +70,7 @@ function run(
     updateBadgesOnRun: boolean = false,
 ): Map<string, ResultType> {
     //PRE PROCESSING
-    deep = !deep ? 1 : deep;
+    deep = deep ?? 1;
     result = !result ? new Map<string, ResultType>([]) : result;
     result.set('cmd', null);
     result.set('cmd_test', null);
@@ -122,10 +124,6 @@ function run(
         updateBadges(result, workDir, deep);
     }
     return sortMap(nullToEmpty ? replaceNullWithEmptyMap(result) : result);
-}
-
-function getWorkingDirectory(workspace: string | undefined | null): PathOrFileDescriptor {
-    return workspace && fs.existsSync(workspace) ? workspace : process.cwd();
 }
 
 function sortMap(input: Map<string, any>): Map<string, any> {
